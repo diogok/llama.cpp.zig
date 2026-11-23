@@ -371,9 +371,7 @@ fn buildBench(
 
     const run_cmd = b.addRunArtifact(exe);
     run_cmd.step.dependOn(b.getInstallStep());
-    if (b.args) |args| {
-        run_cmd.addArgs(args);
-    }
+    run_cmd.addPassthruArgs();
 
     const run_step = b.step(b.fmt("run-{s}", .{name}), b.fmt("Run {s}", .{name}));
     run_step.dependOn(&run_cmd.step);
@@ -443,9 +441,7 @@ fn buildRun(
 
     const run_cmd = b.addRunArtifact(exe);
     run_cmd.step.dependOn(b.getInstallStep());
-    if (b.args) |args| {
-        run_cmd.addArgs(args);
-    }
+    run_cmd.addPassthruArgs();
 
     const run_step = b.step(b.fmt("run-{s}", .{name}), b.fmt("Run {s}", .{name}));
     run_step.dependOn(&run_cmd.step);
@@ -505,9 +501,7 @@ fn buildServer(
 
     const run_cmd = b.addRunArtifact(exe);
     run_cmd.step.dependOn(b.getInstallStep());
-    if (b.args) |args| {
-        run_cmd.addArgs(args);
-    }
+    run_cmd.addPassthruArgs();
 
     const run_step = b.step(b.fmt("run-{s}", .{name}), b.fmt("Run {s}", .{name}));
     run_step.dependOn(&run_cmd.step);
@@ -576,9 +570,7 @@ fn buildDemo(
 
     const run_cmd = b.addRunArtifact(exe);
     run_cmd.step.dependOn(b.getInstallStep());
-    if (b.args) |args| {
-        run_cmd.addArgs(args);
-    }
+    run_cmd.addPassthruArgs();
 
     const run_step = b.step("run-demo", "Run demo");
     run_step.dependOn(&run_cmd.step);
