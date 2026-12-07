@@ -7,7 +7,7 @@ pub fn build(b: *std.Build) void {
     var optimize = b.standardOptimizeOption(.{});
     optimize = .ReleaseFast; //override optimize, not all modes work currently.
 
-    const strip = b.option(bool, "strip", "Strip binary") orelse false;
+    const strip = b.option(bool, "strip", "Strip binary (default: on)") orelse true;
     const backend = b.option(Backend, "backend", "Choose backend") orelse .cpu;
 
     const options = Options{
@@ -126,7 +126,7 @@ fn buildLlamaCpp(
 
     const io = b.graph.io;
     const src_shader_path = llama_dep.path("src/models");
-    var iterable_dir = std.Io.Dir.cwd().openDir(io, src_shader_path.getPath(b), .{ .iterate = true }) catch @panic("failed to open generated shaders dir");
+    var iterable_dir = std.Io.Dir.cwd().openDir(io, resolveLazyPath(b, src_shader_path), .{ .iterate = true }) catch @panic("failed to open generated shaders dir");
     defer iterable_dir.close(io);
     var it = iterable_dir.iterate();
     while (it.next(io) catch @panic("failed to iterate models dir")) |entry| {
@@ -176,11 +176,16 @@ fn buildLlamaCpp(
     return lib;
 }
 
+// buildCommon is invoked from both buildLlamaCpp and buildServer, but
+// 0.17 panics if a module name is registered twice, so build it only once.
+var cached_common_lib: ?*std.Build.Step.Compile = null;
+
 fn buildCommon(
     b: *std.Build,
     ggml_lib: *std.Build.Step.Compile,
     options: Options,
 ) *std.Build.Step.Compile {
+    if (cached_common_lib) |lib| return lib;
     const llama_dep = b.dependency("llama_cpp", .{});
 
     var mod = b.addModule(
@@ -257,6 +262,7 @@ fn buildCommon(
 
     lib.installHeadersDirectory(llama_dep.path("common"), "", .{});
 
+    cached_common_lib = lib;
     return lib;
 }
 
@@ -298,8 +304,8 @@ fn buildMTMD(
     const src_path = llama_dep.path("tools/mtmd");
     const cpp_files = listFilesWithExtension(b, src_path, ".cpp") catch @panic("can't list C++ files for GGML");
     for (cpp_files) |file| {
-        if (std.mem.endsWith(u8, file.getPath(b), "deprecation-warning.cpp") or
-            std.mem.endsWith(u8, file.getPath(b), "mtmd-cli.cpp")) continue;
+        if (std.mem.endsWith(u8, resolveLazyPath(b, file), "deprecation-warning.cpp") or
+            std.mem.endsWith(u8, resolveLazyPath(b, file), "mtmd-cli.cpp")) continue;
         mod.addCSourceFile(.{
             .file = file,
             .flags = cppflags,
@@ -680,6 +686,18 @@ fn commitFromGitUrl(comptime url: []const u8) []const u8 {
     return url[hash_idx + 1 ..];
 }
 
+/// Resolves a LazyPath pointing at a source file or dependency file to a
+/// filesystem path usable with std.Io (e.g. to iterate a directory at
+/// configure time).
+fn resolveLazyPath(b: *std.Build, lp: std.Build.LazyPath) []const u8 {
+    return switch (lp) {
+        .src_path => |sp| sp.owner.root.joinString(b.allocator, sp.sub_path) catch @panic("OOM"),
+        .dependency => |d| d.dependency.builder.root.joinString(b.allocator, d.sub_path) catch @panic("OOM"),
+        .cwd_relative => |p| p,
+        else => @panic("unsupported LazyPath kind for filesystem access"),
+    };
+}
+
 fn listFilesWithExtension(
     b: *std.Build,
     base_path: std.Build.LazyPath,
@@ -699,7 +717,7 @@ fn listFilesWithExtensionExcept(
 
     var iterable_dir = try std.Io.Dir.cwd().openDir(
         io,
-        base_path.getPath(b),
+        resolveLazyPath(b, base_path),
         .{
             .iterate = true,
         },

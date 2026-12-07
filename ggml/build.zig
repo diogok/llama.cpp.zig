@@ -6,7 +6,7 @@ pub fn build(b: *std.Build) void {
     var optimize = b.standardOptimizeOption(.{});
     optimize = .ReleaseFast; // other modes are not working well
 
-    const strip = b.option(bool, "strip", "Strip binary") orelse false;
+    const strip = b.option(bool, "strip", "Strip binary (default: on)") orelse true;
     const backend = b.option(Backend, "backend", "Choose backend") orelse .cpu;
 
     const options = Options{
@@ -16,9 +16,11 @@ pub fn build(b: *std.Build) void {
         .strip = strip,
     };
 
-    const vulkan_shaders_files = genVulkanShaders(b);
-    const run_step = b.step("generate-vulkan-shaders", "Generate vulkan shaders");
-    run_step.dependOn(&vulkan_shaders_files.step);
+    if (b.isRoot()) {
+        const vulkan_shaders_files = genVulkanShaders(b);
+        const run_step = b.step("generate-vulkan-shaders", "Generate vulkan shaders");
+        run_step.dependOn(&vulkan_shaders_files.step);
+    }
 
     buildGGML(b, options);
 }
@@ -412,7 +414,9 @@ fn buildVulkanShaders(
     mod.addCMacro("GGML_VULKAN_INTEGER_DOT_GLSLC_SUPPORT", "");
     mod.addCMacro("GGML_VULKAN_BFLOAT16_GLSLC_SUPPORT", "");
 
-    const vk_shaders = genVulkanShaders(b);
+    // Only the root package may run UpdateSourceFiles; dependency builds use
+    // the committed generated shaders. See build().
+    const vk_shaders = if (b.isRoot()) genVulkanShaders(b) else null;
     const vk_shaders_path = "src/vulkan-shaders";
     const gen_shader_path = b.path(vk_shaders_path);
     mod.addIncludePath(gen_shader_path);
@@ -423,7 +427,7 @@ fn buildVulkanShaders(
     // add each shader
     const io = b.graph.io;
     const src_shader_path = ggml_dep.path(src_prefix ++ "src/ggml-vulkan/vulkan-shaders/");
-    var iterable_dir = std.Io.Dir.cwd().openDir(io, src_shader_path.getPath(b), .{ .iterate = true }) catch @panic("failed to open generated shaders dir");
+    var iterable_dir = std.Io.Dir.cwd().openDir(io, resolveLazyPath(b, src_shader_path), .{ .iterate = true }) catch @panic("failed to open generated shaders dir");
     defer iterable_dir.close(io);
     var it = iterable_dir.iterate();
     while (it.next(io) catch @panic("failed to iterate generated shaders dir")) |entry| {
@@ -445,7 +449,7 @@ fn buildVulkanShaders(
         .linkage = .static,
     });
     b.installArtifact(lib);
-    lib.step.dependOn(&vk_shaders.step);
+    if (vk_shaders) |s| lib.step.dependOn(&s.step);
 
     lib.installHeadersDirectory(gen_shader_path, "", .{});
 
@@ -492,7 +496,7 @@ fn genVulkanShaders(
         vk_cpp_cmd.addFileArg(vk_hpp);
         vk_cpp_cmd.addArg("--target-cpp");
 
-        const file_path = shader.getPath(b);
+        const file_path = resolveLazyPath(b, shader);
         const file_name = std.fs.path.basename(file_path);
         const cpp_path = b.fmt("src/vulkan-shaders/{s}.cpp", .{file_name});
         const vk_cpp = vk_cpp_cmd.addOutputFileArg(cpp_path);
@@ -592,6 +596,18 @@ fn commitFromGitUrl(comptime url: []const u8) []const u8 {
     return url[hash_idx + 1 ..];
 }
 
+/// Resolves a LazyPath pointing at a source file or dependency file to a
+/// filesystem path usable with std.Io (e.g. to iterate a directory at
+/// configure time).
+fn resolveLazyPath(b: *std.Build, lp: std.Build.LazyPath) []const u8 {
+    return switch (lp) {
+        .src_path => |sp| sp.owner.root.joinString(b.allocator, sp.sub_path) catch @panic("OOM"),
+        .dependency => |d| d.dependency.builder.root.joinString(b.allocator, d.sub_path) catch @panic("OOM"),
+        .cwd_relative => |p| p,
+        else => @panic("unsupported LazyPath kind for filesystem access"),
+    };
+}
+
 fn listFilesWithExtension(
     b: *std.Build,
     base_path: std.Build.LazyPath,
@@ -602,7 +618,7 @@ fn listFilesWithExtension(
 
     var iterable_dir = try std.Io.Dir.cwd().openDir(
         io,
-        base_path.getPath(b),
+        resolveLazyPath(b, base_path),
         .{
             .iterate = true,
         },

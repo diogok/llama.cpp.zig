@@ -2,7 +2,7 @@
     .name = .llama_cpp_zig,
     .version = "0.0.1",
     .fingerprint = 0x2177db0a68159fe6, // Changing this has security and trust implications.
-    .minimum_zig_version = "0.16.0",
+    .minimum_zig_version = "0.17.1",
     .dependencies = .{
         .llama_cpp = .{
             .url = "git+https://github.com/ggml-org/llama.cpp#4197155addb6989875b26e81dda73e9290fe4cad",
