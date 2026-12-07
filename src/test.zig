@@ -33,7 +33,7 @@ test "greedy generation: Once upon a time" {
     defer testing.allocator.free(out);
 
     try testing.expectEqualStrings(
-        ", a little girl named Lily lived in a small house. She loved to eat yummy food. One day, she saw a small bird on the ground. The bird was sad because it could not eat it.\nLily wanted to help the bird. She tried to eat the food and ",
+        ", a little girl named Lily lived in a small house with her mom. Lily loved to play with her toys and read her favorite book. One day, she found a big, round book in her room. It was shiny and shiny.\nLily wanted to show",
         out,
     );
 }

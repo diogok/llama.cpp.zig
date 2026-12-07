@@ -87,12 +87,29 @@ fn buildGGML(
     }
     const ggml_commit = commitFromGitUrl(@import("build.zig.zon").dependencies.ggml.url);
 
-    mod.addCMacro("NDEBUG", "");
-    mod.addCMacro("GGML_VERSION", "0");
-    mod.addCMacro("GGML_COMMIT", b.fmt("\"{s}\"", .{ggml_commit}));
+    // Upstream ggml.c includes a generated ggml-version.h (see
+    // ggml/src/ggml-version.h.in and ggml/CMakeLists.txt); generate it here
+    // with the version numbers parsed from upstream's CMakeLists.
+    const version = ggmlVersionFromCmake(b, dep.path(src_prefix ++ "CMakeLists.txt"));
+    const version_h = b.addWriteFile("ggml-version.h", b.fmt(
+        \\#pragma once
+        \\
+        \\#define GGML_VERSION "{d}.{d}.{d}"
+        \\#define GGML_COMMIT "{s}"
+        \\
+        \\#define GGML_VERSION_MAJOR ({d})
+        \\#define GGML_VERSION_MINOR ({d})
+        \\#define GGML_VERSION_PATCH ({d})
+        \\
+    , .{
+        version[0], version[1], version[2],
+        ggml_commit,
+        version[0], version[1], version[2],
+    }));
 
     const src_path = dep.path(src_prefix ++ "src");
 
+    mod.addIncludePath(version_h.getDirectory());
     mod.addIncludePath(src_path);
     mod.addIncludePath(dep.path(src_prefix ++ "include"));
 
@@ -147,8 +164,6 @@ fn buildGGMLCpu(
         else => {},
     }
 
-    mod.addCMacro("NDEBUG", "");
-
     mod.addIncludePath(dep.path(src_prefix ++ "src"));
     mod.addIncludePath(dep.path(src_prefix ++ "include"));
     mod.addIncludePath(dep.path(src_prefix ++ "src/ggml-cpu"));
@@ -171,6 +186,13 @@ fn buildGGMLCpu(
             .flags = cppflags,
         });
     }
+
+    // tiled matmul kernels (ggml-cpu/tiled/, listed unconditionally upstream)
+    mod.addCSourceFiles(.{
+        .root = dep.path(src_prefix ++ "src/ggml-cpu/tiled"),
+        .files = &[_][]const u8{ "tiled.cpp", "tiled-kernel.cpp" },
+        .flags = cppflags,
+    });
 
     const cpu = options.target.result.cpu;
     switch (cpu.arch) {
@@ -374,6 +396,9 @@ fn buildGGMLVulkan(
         .root = dep.path(src_prefix ++ "src/ggml-vulkan"),
         .files = &.{
             "ggml-vulkan.cpp",
+            "ggml-vulkan-buffers.cpp",
+            "ggml-vulkan-comm.cpp",
+            "ggml-vulkan-debug.cpp",
         },
         .flags = cppflags,
     });
@@ -606,6 +631,42 @@ fn resolveLazyPath(b: *std.Build, lp: std.Build.LazyPath) []const u8 {
         .cwd_relative => |p| p,
         else => @panic("unsupported LazyPath kind for filesystem access"),
     };
+}
+
+/// Parses `set(GGML_VERSION_{MAJOR,MINOR,PATCH} N)` out of upstream's
+/// ggml/CMakeLists.txt and returns { major, minor, patch }. Unparseable
+/// fields stay 0, which trips upstream's static_assert in ggml.c.
+fn ggmlVersionFromCmake(b: *std.Build, cmake_lists: std.Build.LazyPath) [3]u32 {
+    const io = b.graph.io;
+    const path = resolveLazyPath(b, cmake_lists);
+    const contents = std.Io.Dir.cwd().readFileAlloc(
+        io,
+        path,
+        b.allocator,
+        .limited(1 << 20),
+    ) catch @panic("failed to read ggml/CMakeLists.txt");
+    defer b.allocator.free(contents);
+
+    const fields = [_]struct { prefix: []const u8, idx: usize }{
+        .{ .prefix = "set(GGML_VERSION_MAJOR ", .idx = 0 },
+        .{ .prefix = "set(GGML_VERSION_MINOR ", .idx = 1 },
+        .{ .prefix = "set(GGML_VERSION_PATCH ", .idx = 2 },
+    };
+    var version = [3]u32{ 0, 0, 0 };
+    var lines = std.mem.tokenizeScalar(u8, contents, '\n');
+    while (lines.next()) |line| {
+        for (fields) |field| {
+            if (!std.mem.startsWith(u8, line, field.prefix)) continue;
+            const rest = line[field.prefix.len..];
+            const end = std.mem.indexOfScalar(u8, rest, ')') orelse rest.len;
+            version[field.idx] = std.fmt.parseInt(
+                u32,
+                std.mem.trim(u8, rest[0..end], " "),
+                10,
+            ) catch 0;
+        }
+    }
+    return version;
 }
 
 fn listFilesWithExtension(
