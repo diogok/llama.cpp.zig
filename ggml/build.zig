@@ -194,6 +194,15 @@ fn buildGGMLCpu(
         .flags = cppflags,
     });
 
+    // AMX kernels; upstream compiles these unconditionally too — the file
+    // contents are guarded by the __AMX_INT8__/__AVX512VNNI__ builtins, so
+    // they are empty translation units on targets built without AMX flags.
+    mod.addCSourceFiles(.{
+        .root = dep.path(src_prefix ++ "src/ggml-cpu/amx"),
+        .files = &[_][]const u8{ "amx.cpp", "mmq.cpp" },
+        .flags = cppflags,
+    });
+
     const cpu = options.target.result.cpu;
     switch (cpu.arch) {
         .x86_64 => {

@@ -210,7 +210,12 @@ fn buildCommon(
     switch (options.target.result.os.tag) {
         .windows => {
             mod.linkSystemLibrary("ws2_32", .{});
+            mod.addCMacro("LLAMA_SUBPROCESS", "");
         },
+        .linux, .macos => {
+            mod.addCMacro("LLAMA_SUBPROCESS", "");
+        },
+        // upstream disables subprocess spawning on mobile OSes and WASM
         else => {},
     }
 
@@ -312,6 +317,12 @@ fn buildMTMD(
     switch (options.target.result.os.tag) {
         .windows => {
             mod.addCMacro("_USE_MATH_DEFINES", "");
+            mod.addCMacro("MTMD_VIDEO", "");
+        },
+        // MTMD_VIDEO is ON by default upstream, but requires LLAMA_SUBPROCESS
+        // (see buildCommon), which is only enabled on desktop OSes.
+        .linux, .macos => {
+            mod.addCMacro("MTMD_VIDEO", "");
         },
         else => {},
     }
