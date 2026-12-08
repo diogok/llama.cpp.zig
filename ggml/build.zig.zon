@@ -2,7 +2,7 @@
     .name = .ggml,
     .version = "0.0.1",
     .fingerprint = 0x5e7af59a388a17bd, // Changing this has security and trust implications.
-    .minimum_zig_version = "0.16.0",
+    .minimum_zig_version = "0.17.1",
     .dependencies = .{
         .ggml = .{
             .url = "git+https://github.com/ggml-org/llama.cpp#aace1f59402c58ada651eb08b736b2edaac597d0",
