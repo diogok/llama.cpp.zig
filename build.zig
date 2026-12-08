@@ -33,16 +33,19 @@ fn buildLlamaTranslateC(
     options: Options,
 ) *std.Build.Module {
     const llama_dep = b.dependency("llama_cpp", .{});
+    const translate_c_dep = b.dependency("translate_c", .{});
+    const Translator = @import("translate_c").Translator;
 
-    const translate_c = b.addTranslateC(.{
-        .root_source_file = llama_dep.path("include/llama.h"),
+    const translate_c: Translator = .init(translate_c_dep, .{
+        .name = "llama",
+        .c_source_file = llama_dep.path("include/llama.h"),
         .target = options.target,
         .optimize = options.optimize,
     });
     translate_c.addIncludePath(llama_dep.path("include"));
     translate_c.addIncludePath(llama_dep.path("ggml/include"));
 
-    const mod = translate_c.createModule();
+    const mod = translate_c.mod;
     // Exposed publicly so external consumers can do
     // `llama_cpp_dep.module("c")` and import llama.h bindings directly,
     // matching how `src/demo.zig` consumes them internally.
