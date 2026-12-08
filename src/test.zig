@@ -8,7 +8,7 @@ const model_path = "models/TinyStories-656K-Q8_0.gguf";
 // These tests double as a smoke test that llama.cpp built and links correctly.
 
 // Silence the noisy llama.cpp/ggml C logger; otherwise the ~500 lines of log
-// output per test trip Zig 0.16's build runner into rendering a verbose
+// output per test trip Zig 0.17's build runner into rendering a verbose
 // "failed command:" block even though the test passes.
 fn silentLog(_: c.ggml_log_level, _: [*c]const u8, _: ?*anyopaque) callconv(.c) void {}
 

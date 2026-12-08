@@ -11,7 +11,7 @@ permissions:
   issues: write
 
 env:
-  ZIG_VERSION: 0.16.0
+  ZIG_VERSION: 0.17.1
   UPDATE_BRANCH: update_llama_cpp
   MAIN_BRANCH: main
 
@@ -91,6 +91,11 @@ jobs:
           tar -xJf /tmp/zig.tar.xz -C "$HOME/.zig" --strip-components=1
           echo "$HOME/.zig" >> "$GITHUB_PATH"
 
+      - name: Generate Vulkan shaders
+        if: matrix.backend == 'vulkan'
+        working-directory: ggml
+        run: zig build generate-vulkan-shaders
+
       - name: Build (${{ matrix.target }} / ${{ matrix.backend }})
         run: zig build -Dtarget=${{ matrix.target }} -Dbackend=${{ matrix.backend }}
 
@@ -119,6 +124,11 @@ jobs:
           mkdir -p "$HOME/.zig"
           tar -xJf /tmp/zig.tar.xz -C "$HOME/.zig" --strip-components=1
           echo "$HOME/.zig" >> "$GITHUB_PATH"
+
+      - name: Generate Vulkan shaders
+        if: matrix.backend == 'vulkan'
+        working-directory: ggml
+        run: zig build generate-vulkan-shaders
 
       - name: Test (${{ matrix.backend }})
         run: zig build test -Dbackend=${{ matrix.backend }}

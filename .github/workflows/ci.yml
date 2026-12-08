@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 env:
-  ZIG_VERSION: 0.16.0
+  ZIG_VERSION: 0.17.1
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -44,6 +44,11 @@ jobs:
           tar -xJf /tmp/zig.tar.xz -C "$HOME/.zig" --strip-components=1
           echo "$HOME/.zig" >> "$GITHUB_PATH"
 
+      - name: Generate Vulkan shaders
+        if: matrix.backend == 'vulkan'
+        working-directory: ggml
+        run: zig build generate-vulkan-shaders
+
       - name: Build
         run: zig build -Dtarget=${{ matrix.target }} -Dbackend=${{ matrix.backend }}
 
@@ -71,6 +76,11 @@ jobs:
           mkdir -p "$HOME/.zig"
           tar -xJf /tmp/zig.tar.xz -C "$HOME/.zig" --strip-components=1
           echo "$HOME/.zig" >> "$GITHUB_PATH"
+
+      - name: Generate Vulkan shaders
+        if: matrix.backend == 'vulkan'
+        working-directory: ggml
+        run: zig build generate-vulkan-shaders
 
       - name: Test
         run: zig build test -Dbackend=${{ matrix.backend }}
