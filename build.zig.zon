@@ -5,8 +5,8 @@
     .minimum_zig_version = "0.17.1",
     .dependencies = .{
         .llama_cpp = .{
-            .url = "git+https://github.com/ggml-org/llama.cpp#0a59041a37667478c8dd35f5b37ed264455372ef",
-            .hash = "N-V-__8AAKrYKAxMnBvf2DHnEWBYUUqXduHKLW9rDx1cU6f-",
+            .url = "git+https://github.com/ggml-org/llama.cpp#62e9a6c5690a52758c4c0e0ae2512b3f5ddb6d1c",
+            .hash = "N-V-__8AACq2MAwt66AEXTXqZeSj2BKJaT4unwHO5-Ksk9Fk",
         },
         .ggml = .{
             .path = "ggml",
