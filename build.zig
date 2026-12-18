@@ -359,6 +359,17 @@ fn buildMTMD(
         });
     }
 
+    // mtmd-helper.cpp decodes images with wuffs (vendor/wuffs); the impl file
+    // also provides the stb_image drop-in API that wuffs-image.c calls.
+    mod.addCSourceFile(.{
+        .file = llama_dep.path("vendor/wuffs/wuffs-image.c"),
+        .flags = cflags,
+    });
+    mod.addCSourceFile(.{
+        .file = llama_dep.path("vendor/wuffs/wuffs-v0.4-impl.c"),
+        .flags = cflags,
+    });
+
     var lib = b.addLibrary(.{
         .name = "mtmd",
         .root_module = mod,
