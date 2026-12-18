@@ -9,8 +9,8 @@
             .hash = "N-V-__8AAJY2dgxGzK8xoi0cGQVvZQwe1MvV6TKYc8MbDAwl",
         },
         .shaderc = .{
-            .url = "git+https://github.com/diogok/shaderc#da49e5c4b4a4bad68884cc9aba8d55c7304c2845",
-            .hash = "shaderc-0.0.1-n8BiyEwMDABrbX4zxMTp81B2CzdIeNgbsbJ1AWV1fsDK",
+            .url = "git+https://github.com/diogok/shaderc#0e25ba07d5cf2f4adcbc2ed818c3c0d19d9b2093",
+            .hash = "shaderc-0.0.1-n8BiyPAkDQDJBvQHnAQSY_vV2u_wLg1tTQ01N9Bs9d_S",
         },
         .vulkan_headers = .{
             .url = "git+https://github.com/KhronosGroup/Vulkan-Headers#75ad707a587e1469fb53a901b9b68fe9f6fbc11f",
